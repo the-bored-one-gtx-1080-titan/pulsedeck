@@ -9,7 +9,7 @@ plugins {
 kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
-        moduleName = "pulsedeckWeb"
+        outputModuleName.set("pulsedeckWeb")
         browser {
             commonWebpackConfig {
                 outputFileName = "pulsedeckWeb.js"
