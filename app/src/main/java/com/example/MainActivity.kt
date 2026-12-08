@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,8 @@ import com.example.data.local.PulseDatabase
 import com.example.data.media.TikTokAudioResolver
 import com.example.data.remote.AiDiscoveryRepository
 import com.example.data.remote.PulseSyncRepository
+import com.example.data.remote.SpotifyAuthManager
+import com.example.data.remote.SpotifyRepository
 import com.example.player.DynamicArtworkPalette
 import com.example.player.PlaybackController
 import com.example.security.configureAppCheck
@@ -53,6 +57,7 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 
 class MainActivity : ComponentActivity() {
     private var incomingSharedUrl by mutableStateOf<String?>(null)
+    private var incomingSpotifyCallbackUri by mutableStateOf<Uri?>(null)
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,7 +65,7 @@ class MainActivity : ComponentActivity() {
 
         // Step 1: Configure App Check with launch intent BEFORE UI or Firebase operations
         configureAppCheck(this, intent)
-        handleShareIntent(intent)
+        handleIncomingIntent(intent)
 
         enableEdgeToEdge()
         setContent {
@@ -68,7 +73,9 @@ class MainActivity : ComponentActivity() {
             RootEntry(
                 widthSizeClass = widthSizeClass,
                 sharedTikTokUrl = incomingSharedUrl,
-                onClearSharedUrl = { incomingSharedUrl = null }
+                spotifyCallbackUri = incomingSpotifyCallbackUri,
+                onClearSharedUrl = { incomingSharedUrl = null },
+                onClearSpotifyCallback = { incomingSpotifyCallbackUri = null }
             )
         }
     }
@@ -76,15 +83,22 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleShareIntent(intent)
+        handleIncomingIntent(intent)
     }
 
-    private fun handleShareIntent(intent: Intent?) {
+    private fun handleIncomingIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT)
             if (!text.isNullOrBlank()) {
                 incomingSharedUrl = text
             }
+        }
+        val data = intent?.data
+        if (data != null &&
+            data.scheme == SpotifyAuthManager.CALLBACK_SCHEME &&
+            data.host == SpotifyAuthManager.CALLBACK_HOST
+        ) {
+            incomingSpotifyCallbackUri = data
         }
     }
 }
@@ -93,7 +107,9 @@ class MainActivity : ComponentActivity() {
 private fun RootEntry(
     widthSizeClass: androidx.compose.material3.windowsizeclass.WindowWidthSizeClass,
     sharedTikTokUrl: String?,
-    onClearSharedUrl: () -> Unit
+    spotifyCallbackUri: Uri?,
+    onClearSharedUrl: () -> Unit,
+    onClearSpotifyCallback: () -> Unit
 ) {
     val auth = Firebase.auth
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
@@ -117,6 +133,7 @@ private fun RootEntry(
                         val dbId = app.getString(R.string.firestore_database_id)
                         val firestore = FirebaseFirestore.getInstance(dbId)
                         val roomDb = PulseDatabase.getInstance(app)
+                        val spotifyAuth = SpotifyAuthManager(app)
                         PulseDeckViewModel(
                             currentUserId = user.uid,
                             displayName = user.displayName ?: "PulseDeck Listener",
@@ -127,11 +144,19 @@ private fun RootEntry(
                             offlinePreferences = OfflinePreferences(app),
                             tikTokResolver = TikTokAudioResolver(app),
                             aiRepository = AiDiscoveryRepository(),
+                            spotifyAuthManager = spotifyAuth,
+                            spotifyRepository = SpotifyRepository(spotifyAuth),
                             playbackController = PlaybackController(app)
                         )
                     }
                 }
             )
+
+            LaunchedEffect(spotifyCallbackUri) {
+                val callbackUri = spotifyCallbackUri ?: return@LaunchedEffect
+                onClearSpotifyCallback()
+                vm.handleSpotifyCallback(callbackUri)
+            }
 
             val playbackState by vm.playbackState.collectAsStateWithLifecycle()
             val playerSettings by vm.playerSettings.collectAsStateWithLifecycle()

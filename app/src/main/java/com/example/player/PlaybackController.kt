@@ -153,7 +153,8 @@ class PlaybackController(private val appContext: Context) {
     ) {
         val playable = tracks.filter { track ->
             val hasLocal = !track.localFilePath.isNullOrBlank() && File(track.localFilePath).exists()
-            if (offlineModeOnly) hasLocal else (hasLocal || !track.sourceUrl.isNullOrBlank())
+            val hasStreamUrl = !track.sourceUrl.isNullOrBlank() && !isExternalSpotifyLink(track.sourceUrl)
+            if (offlineModeOnly) hasLocal else (hasLocal || hasStreamUrl)
         }
         if (playable.isEmpty()) {
             _state.update {
@@ -161,7 +162,7 @@ class PlaybackController(private val appContext: Context) {
                     playerError = if (offlineModeOnly) {
                         "No downloaded offline audio files in this selection."
                     } else {
-                        "No playable audio source available for this track."
+                        "No streamable audio source available for this selection."
                     }
                 )
             }
@@ -349,4 +350,10 @@ class PlaybackController(private val appContext: Context) {
         controllerFuture = null
         controller = null
     }
+}
+
+internal fun isExternalSpotifyLink(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val lower = url.trim().lowercase()
+    return lower.startsWith("https://open.spotify.com/") || lower.startsWith("spotify:")
 }

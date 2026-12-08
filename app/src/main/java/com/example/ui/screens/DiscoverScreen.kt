@@ -56,9 +56,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.remote.SpotifyPlaylistSummary
+import com.example.data.remote.SpotifySessionInfo
+import com.example.data.remote.SpotifyTrackItem
 import com.example.data.remote.SyncedSearchEntry
+import com.example.ui.components.SpotifySectionCard
 import com.example.viewmodel.ImportTaskState
 import com.example.viewmodel.SearchUiState
+import com.example.viewmodel.SpotifyPanelState
 import com.example.viewmodel.SyncListState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -68,12 +73,23 @@ fun DiscoverScreen(
     importState: ImportTaskState,
     searchState: SearchUiState,
     searchHistoryState: SyncListState<List<SyncedSearchEntry>>,
+    spotifySession: SpotifySessionInfo,
+    spotifyUiState: SpotifyPanelState,
+    offlineMode: Boolean,
     onClearSharedUrl: () -> Unit,
     onImportTikTokUrl: (String) -> Unit,
     onImportLocalAudio: (Uri) -> Unit,
     onRunGroundedSearch: (String) -> Unit,
     onDeleteSearchEntry: (String) -> Unit,
-    onResetImportState: () -> Unit
+    onResetImportState: () -> Unit,
+    onConnectSpotify: () -> Unit,
+    onDisconnectSpotify: () -> Unit,
+    onRefreshSpotifyPlaylists: () -> Unit,
+    onLoadSpotifyLiked: () -> Unit,
+    onSearchSpotify: (String) -> Unit,
+    onImportSpotifyPlaylist: (SpotifyPlaylistSummary) -> Unit,
+    onSaveSpotifyTrack: (SpotifyTrackItem) -> Unit,
+    onPlaySpotifyTrack: (SpotifyTrackItem) -> Unit
 ) {
     val context = LocalContext.current
     var urlInput by remember { mutableStateOf("") }
@@ -249,7 +265,24 @@ fun DiscoverScreen(
             }
         }
 
-        // 2. Live Google Search Grounding Discovery
+        // 2. Spotify Catalog & Playlists
+        item {
+            SpotifySectionCard(
+                session = spotifySession,
+                panelState = spotifyUiState,
+                offlineMode = offlineMode,
+                onConnectSpotify = onConnectSpotify,
+                onDisconnectSpotify = onDisconnectSpotify,
+                onRefreshPlaylists = onRefreshSpotifyPlaylists,
+                onLoadLikedTracks = onLoadSpotifyLiked,
+                onSearchSpotify = onSearchSpotify,
+                onImportPlaylist = onImportSpotifyPlaylist,
+                onSaveTrack = onSaveSpotifyTrack,
+                onPlayTrack = onPlaySpotifyTrack
+            )
+        }
+
+        // 3. Live Google Search Grounding Discovery
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),

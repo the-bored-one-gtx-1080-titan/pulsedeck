@@ -98,6 +98,21 @@ test("Authenticated owner can create, list, update, and delete tracks with Kotli
     })
   );
 
+  // Accept SPOTIFY sourceType for synced Spotify tracks
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("tracks").doc("track_sp_1").set({
+      userId: ALICE_UID,
+      title: "Midnight City",
+      artist: "M83",
+      category: "Electronic",
+      sourceType: "SPOTIFY",
+      sourceUrl: "https://open.spotify.com/track/1eyzqe2QqGZUmfcPZtrIyt",
+      durationMs: 243000,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
   // Reject ghost field / @DocumentId 'id' leakage
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("tracks").doc("track_2").set({

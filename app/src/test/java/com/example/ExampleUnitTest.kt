@@ -5,8 +5,11 @@ import com.example.data.local.SeasonalParticleMode
 import com.example.data.remote.SyncedPlaylist
 import com.example.data.remote.SyncedTrack
 import com.example.data.remote.TrackSourceType
+import com.example.player.isExternalSpotifyLink
 import com.example.ui.components.formatDuration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExampleUnitTest {
@@ -21,6 +24,7 @@ class ExampleUnitTest {
   fun trackSourceType_parsesWithSafeFallback() {
     assertEquals(TrackSourceType.TIKTOK, TrackSourceType.fromRaw("TIKTOK"))
     assertEquals(TrackSourceType.DISCOVERY, TrackSourceType.fromRaw("DISCOVERY"))
+    assertEquals(TrackSourceType.SPOTIFY, TrackSourceType.fromRaw("SPOTIFY"))
     assertEquals(TrackSourceType.LOCAL, TrackSourceType.fromRaw("UNKNOWN"))
     assertEquals(TrackSourceType.LOCAL, TrackSourceType.fromRaw(null))
   }
@@ -40,6 +44,14 @@ class ExampleUnitTest {
     assertEquals(SeasonalParticleMode.SUMMER_FIREFLIES, SeasonalParticleMode.resolveSeasonForMonth(7))
     assertEquals(SeasonalParticleMode.AUTUMN_LEAVES, SeasonalParticleMode.resolveSeasonForMonth(10))
     assertEquals(SeasonalParticleMode.AUTO, SeasonalParticleMode.fromRaw("UNKNOWN"))
+  }
+
+  @Test
+  fun externalSpotifyLink_identifiesDeepAndWebUrlsOnly() {
+    assertTrue(isExternalSpotifyLink("https://open.spotify.com/track/123"))
+    assertTrue(isExternalSpotifyLink("spotify:track:123"))
+    assertFalse(isExternalSpotifyLink("https://p.scdn.co/mp3-preview/abc"))
+    assertFalse(isExternalSpotifyLink(null))
   }
 
   @Test

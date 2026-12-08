@@ -23,9 +23,11 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -48,6 +50,8 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.local.AppThemeMode
 import com.example.data.local.SeasonalParticleMode
+import com.example.data.remote.SpotifyAuthManager
+import com.example.data.remote.SpotifySessionInfo
 import com.example.viewmodel.UnifiedTrack
 
 @Composable
@@ -59,11 +63,15 @@ fun SyncHubScreen(
     themeMode: AppThemeMode,
     minecraftTextMode: Boolean,
     seasonalParticles: SeasonalParticleMode,
+    spotifySession: SpotifySessionInfo,
     tracks: List<UnifiedTrack>,
     onToggleOfflineMode: (Boolean) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onToggleMinecraftText: (Boolean) -> Unit,
     onSelectSeasonalParticles: (SeasonalParticleMode) -> Unit,
+    onConnectSpotify: () -> Unit,
+    onDisconnectSpotify: () -> Unit,
+    onSyncSpotifyPlaylists: () -> Unit,
     onSignOut: () -> Unit
 ) {
     val offlineTracks = tracks.filter { it.isOfflineReady }
@@ -137,6 +145,77 @@ fun SyncHubScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
+                    }
+                }
+            }
+        }
+
+        // Spotify Account Integration Card
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Spotify Sync", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = when {
+                                    !spotifySession.isConfigured -> "Set SPOTIFY_CLIENT_ID in Secrets (${SpotifyAuthManager.REDIRECT_URI})"
+                                    spotifySession.isConnected -> "Connected as ${spotifySession.displayName ?: "Spotify Listener"}"
+                                    else -> "Not connected"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (spotifySession.isConfigured) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (spotifySession.isConnected) {
+                                OutlinedButton(
+                                    onClick = onSyncSpotifyPlaylists,
+                                    enabled = !offlineMode,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Refresh Playlists")
+                                }
+                                OutlinedButton(
+                                    onClick = onDisconnectSpotify,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Disconnect")
+                                }
+                            } else {
+                                Button(
+                                    onClick = onConnectSpotify,
+                                    enabled = !offlineMode,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Authorize in Spotify App")
+                                }
+                            }
+                        }
                     }
                 }
             }

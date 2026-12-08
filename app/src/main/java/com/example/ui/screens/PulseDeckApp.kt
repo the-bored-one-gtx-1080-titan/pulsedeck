@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -105,10 +112,28 @@ fun PulseDeckApp(
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val smartMixState by viewModel.smartMixState.collectAsStateWithLifecycle()
+    val spotifySession by viewModel.spotifySession.collectAsStateWithLifecycle()
+    val spotifyUiState by viewModel.spotifyUiState.collectAsStateWithLifecycle()
+    val externalLaunchUri by viewModel.externalLaunchUri.collectAsStateWithLifecycle()
     val actionBanner by viewModel.actionBanner.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val spotifyAuthLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.handleSpotifyActivityResult(result.resultCode, result.data)
+    }
 
     var showNowPlayingSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(externalLaunchUri) {
+        val target = externalLaunchUri ?: return@LaunchedEffect
+        viewModel.consumeExternalLaunchUri()
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+        }
+    }
 
     LaunchedEffect(sharedTikTokUrl) {
         if (!sharedTikTokUrl.isNullOrBlank()) {
@@ -240,12 +265,28 @@ fun PulseDeckApp(
                                     importState = importState,
                                     searchState = searchState,
                                     searchHistoryState = searchHistoryState,
+                                    spotifySession = spotifySession,
+                                    spotifyUiState = spotifyUiState,
+                                    offlineMode = playerSettings.offlineMode,
                                     onClearSharedUrl = onClearSharedUrl,
                                     onImportTikTokUrl = viewModel::importTikTokLink,
                                     onImportLocalAudio = viewModel::importLocalAudio,
                                     onRunGroundedSearch = viewModel::runGroundedSearch,
                                     onDeleteSearchEntry = viewModel::deleteSearchEntry,
-                                    onResetImportState = viewModel::resetImportState
+                                    onResetImportState = viewModel::resetImportState,
+                                    onConnectSpotify = {
+                                        val hostActivity = activity ?: return@DiscoverScreen
+                                        viewModel.connectSpotify(hostActivity) { authIntent ->
+                                            spotifyAuthLauncher.launch(authIntent)
+                                        }
+                                    },
+                                    onDisconnectSpotify = viewModel::disconnectSpotify,
+                                    onRefreshSpotifyPlaylists = viewModel::loadSpotifyPlaylists,
+                                    onLoadSpotifyLiked = viewModel::loadSpotifyLikedTracks,
+                                    onSearchSpotify = viewModel::searchSpotifyTracks,
+                                    onImportSpotifyPlaylist = viewModel::importSpotifyPlaylist,
+                                    onSaveSpotifyTrack = { spTrack -> viewModel.saveSpotifyTrack(spTrack) },
+                                    onPlaySpotifyTrack = viewModel::playSpotifyTrackItem
                                 )
                             }
                             composable<AppRoute.Playlists> {
@@ -272,11 +313,20 @@ fun PulseDeckApp(
                                     themeMode = playerSettings.themeMode,
                                     minecraftTextMode = playerSettings.minecraftTextMode,
                                     seasonalParticles = playerSettings.seasonalParticles,
+                                    spotifySession = spotifySession,
                                     tracks = tracks,
                                     onToggleOfflineMode = viewModel::toggleOfflineMode,
                                     onSelectThemeMode = viewModel::setThemeMode,
                                     onToggleMinecraftText = viewModel::setMinecraftTextMode,
                                     onSelectSeasonalParticles = viewModel::setSeasonalParticles,
+                                    onConnectSpotify = {
+                                        val hostActivity = activity ?: return@SyncHubScreen
+                                        viewModel.connectSpotify(hostActivity) { authIntent ->
+                                            spotifyAuthLauncher.launch(authIntent)
+                                        }
+                                    },
+                                    onDisconnectSpotify = viewModel::disconnectSpotify,
+                                    onSyncSpotifyPlaylists = viewModel::loadSpotifyPlaylists,
                                     onSignOut = onSignOut
                                 )
                             }
@@ -311,4 +361,10 @@ fun PulseDeckApp(
             onSelectSpeed = viewModel::setPlaybackSpeed
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

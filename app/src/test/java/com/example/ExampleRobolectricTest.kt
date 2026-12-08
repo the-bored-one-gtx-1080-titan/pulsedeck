@@ -7,8 +7,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.media.TikTokAudioResolver
+import com.example.data.remote.PkceHelper
+import com.example.data.remote.SpotifyRepository
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +53,52 @@ class ExampleRobolectricTest {
     assertTrue(resolver.isTikTokUrl("https://vt.tiktok.com/ZSr99999/"))
     assertFalse(resolver.isTikTokUrl("https://example.com/audio.mp3"))
     assertFalse(resolver.isTikTokUrl("not-a-url"))
+  }
+
+  @Test
+  fun `spotify parser extracts track metadata cleanly`() {
+    val json = JSONObject(
+      """
+      {
+        "id": "track42",
+        "name": "Nightfall",
+        "duration_ms": 210000,
+        "preview_url": "https://p.scdn.co/mp3-preview/sample",
+        "external_urls": { "spotify": "https://open.spotify.com/track/track42" },
+        "artists": [ { "name": "Artist One" }, { "name": "Artist Two" } ],
+        "album": { "name": "Nocturne", "images": [ { "url": "https://i.scdn.co/image/cover" } ] }
+      }
+      """.trimIndent()
+    )
+    val parsed = SpotifyRepository.parseTrackObject(json)
+    assertNotNull(parsed)
+    assertEquals("track42", parsed!!.id)
+    assertEquals("Nightfall", parsed.title)
+    assertEquals("Artist One, Artist Two", parsed.artist)
+    assertEquals(210000L, parsed.durationMs)
+    assertEquals("https://p.scdn.co/mp3-preview/sample", parsed.preferredPlayableOrExternalUrl())
+  }
+
+  @Test
+  fun `pkce helper generates valid verifier and S256 challenge`() {
+    val verifier = PkceHelper.generateCodeVerifier()
+    val challenge = PkceHelper.computeCodeChallenge(verifier)
+    assertEquals(64, verifier.length)
+    assertTrue(challenge.length in 43..44)
+    assertNotEquals(verifier, challenge)
+    assertFalse(challenge.contains('='))
+
+    val pkce = com.spotify.sdk.android.auth.PKCEInformation.sha256(verifier, challenge)
+    val request = com.spotify.sdk.android.auth.AuthorizationRequest.Builder(
+      "test_client_id",
+      com.spotify.sdk.android.auth.AuthorizationResponse.Type.CODE,
+      "pulsedeck://spotify-callback"
+    )
+      .setScopes(arrayOf("user-read-private", "playlist-read-private"))
+      .setPkceInformation(pkce)
+      .build()
+    assertEquals("test_client_id", request.clientId)
+    assertEquals("pulsedeck://spotify-callback", request.redirectUri)
   }
 }
 

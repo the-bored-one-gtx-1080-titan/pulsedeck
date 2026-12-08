@@ -43,6 +43,7 @@ googleid = "1.1.1"
 media3 = "1.6.1"
 paletteKtx = "1.0.0"
 kotlinxSerializationJson = "1.8.1"
+spotifyAuth = "5.0.0"
 
 
 [libraries]
@@ -102,6 +103,7 @@ androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplaye
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 androidx-palette-ktx = { group = "androidx.palette", name = "palette-ktx", version.ref = "paletteKtx" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+spotify-auth = { group = "com.spotify.android", name = "auth", version.ref = "spotifyAuth" }
 
 
 [plugins]

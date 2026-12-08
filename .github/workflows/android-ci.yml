@@ -29,6 +29,9 @@ jobs:
           if [ ! -f app/google-services.json ] && [ -n "${{ secrets.GOOGLE_SERVICES_JSON_B64 }}" ]; then
             echo "${{ secrets.GOOGLE_SERVICES_JSON_B64 }}" | base64 -d > app/google-services.json
           fi
+          if [ -n "${{ secrets.SPOTIFY_CLIENT_ID }}" ]; then
+            echo "SPOTIFY_CLIENT_ID=${{ secrets.SPOTIFY_CLIENT_ID }}" > .env
+          fi
 
       - name: Run Unit & Robolectric Tests
         run: ./gradlew :app:testDebugUnitTest

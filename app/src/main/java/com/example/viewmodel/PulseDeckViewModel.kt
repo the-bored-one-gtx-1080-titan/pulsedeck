@@ -1,5 +1,7 @@
 package com.example.viewmodel
 
+import android.app.Activity
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -13,6 +15,11 @@ import com.example.data.media.TikTokAudioResolver
 import com.example.data.remote.AiDiscoveryRepository
 import com.example.data.remote.GroundedSearchResult
 import com.example.data.remote.PulseSyncRepository
+import com.example.data.remote.SpotifyAuthManager
+import com.example.data.remote.SpotifyPlaylistSummary
+import com.example.data.remote.SpotifyRepository
+import com.example.data.remote.SpotifySessionInfo
+import com.example.data.remote.SpotifyTrackItem
 import com.example.data.remote.SyncedPlaylist
 import com.example.data.remote.SyncedSearchEntry
 import com.example.data.remote.SyncedTrack
@@ -20,6 +27,7 @@ import com.example.data.remote.TrackSourceType
 import com.example.player.PlayableTrack
 import com.example.player.PlaybackController
 import com.example.player.PlaybackUiState
+import com.example.player.isExternalSpotifyLink
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -88,6 +96,14 @@ sealed interface SmartMixUiState {
     data class Error(val message: String) : SmartMixUiState
 }
 
+data class SpotifyPanelState(
+    val isLoading: Boolean = false,
+    val playlists: List<SpotifyPlaylistSummary> = emptyList(),
+    val tracks: List<SpotifyTrackItem> = emptyList(),
+    val tracksHeading: String = "Spotify Tracks",
+    val errorMessage: String? = null
+)
+
 class PulseDeckViewModel(
     private val currentUserId: String,
     private val displayName: String,
@@ -98,11 +114,26 @@ class PulseDeckViewModel(
     private val offlinePreferences: OfflinePreferences,
     private val tikTokResolver: TikTokAudioResolver,
     private val aiRepository: AiDiscoveryRepository,
+    private val spotifyAuthManager: SpotifyAuthManager,
+    private val spotifyRepository: SpotifyRepository,
     val playbackController: PlaybackController
 ) : ViewModel() {
 
     val playerSettings: StateFlow<PlayerSettings> = offlinePreferences.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), PlayerSettings())
+
+    val spotifySession: StateFlow<SpotifySessionInfo> = spotifyAuthManager.sessionFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000L),
+            SpotifySessionInfo(isConfigured = spotifyAuthManager.isConfigured)
+        )
+
+    private val _spotifyUiState = MutableStateFlow(SpotifyPanelState())
+    val spotifyUiState: StateFlow<SpotifyPanelState> = _spotifyUiState.asStateFlow()
+
+    private val _externalLaunchUri = MutableStateFlow<String?>(null)
+    val externalLaunchUri: StateFlow<String?> = _externalLaunchUri.asStateFlow()
 
     val playbackState: StateFlow<PlaybackUiState> = playbackController.state
 
@@ -576,7 +607,293 @@ class PulseDeckViewModel(
         }
     }
 
+    fun consumeExternalLaunchUri() {
+        _externalLaunchUri.value = null
+    }
+
+    fun connectSpotify(activity: Activity, onLaunchIntent: (Intent) -> Unit) {
+        if (playerSettings.value.offlineMode) {
+            _actionBanner.value = "Turn off Offline Mode in Sync to connect Spotify."
+            return
+        }
+        viewModelScope.launch {
+            spotifyAuthManager.createAuthorizationIntent(activity)
+                .onSuccess { intent -> onLaunchIntent(intent) }
+                .onFailure { err ->
+                    _actionBanner.value = err.localizedMessage ?: "Unable to launch Spotify sign-in."
+                }
+        }
+    }
+
+    fun handleSpotifyActivityResult(resultCode: Int, data: Intent?) {
+        viewModelScope.launch {
+            _spotifyUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            spotifyAuthManager.handleAuthorizationActivityResult(resultCode, data)
+                .onSuccess { session ->
+                    _actionBanner.value = "Connected Spotify as ${session.displayName ?: "Listener"}"
+                    loadSpotifyPlaylists()
+                }
+                .onFailure { err ->
+                    val msg = err.localizedMessage ?: "Spotify sign-in failed."
+                    _spotifyUiState.update { it.copy(isLoading = false, errorMessage = msg) }
+                    _actionBanner.value = msg
+                }
+        }
+    }
+
+    fun handleSpotifyCallback(uri: Uri) {
+        viewModelScope.launch {
+            _spotifyUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            spotifyAuthManager.handleRedirectUri(uri)
+                .onSuccess { session ->
+                    _actionBanner.value = "Connected Spotify as ${session.displayName ?: "Listener"}"
+                    loadSpotifyPlaylists()
+                }
+                .onFailure { err ->
+                    val msg = err.localizedMessage ?: "Spotify sign-in failed."
+                    _spotifyUiState.update { it.copy(isLoading = false, errorMessage = msg) }
+                    _actionBanner.value = msg
+                }
+        }
+    }
+
+    fun disconnectSpotify() {
+        viewModelScope.launch {
+            spotifyAuthManager.disconnect()
+            _spotifyUiState.value = SpotifyPanelState()
+            _actionBanner.value = "Disconnected Spotify account."
+        }
+    }
+
+    fun loadSpotifyPlaylists() {
+        if (playerSettings.value.offlineMode) return
+        viewModelScope.launch {
+            _spotifyUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            spotifyRepository.fetchUserPlaylists()
+                .onSuccess { list ->
+                    _spotifyUiState.update { it.copy(isLoading = false, playlists = list) }
+                }
+                .onFailure { err ->
+                    _spotifyUiState.update {
+                        it.copy(isLoading = false, errorMessage = err.localizedMessage ?: "Failed to load Spotify playlists.")
+                    }
+                }
+        }
+    }
+
+    fun loadSpotifyLikedTracks() {
+        if (playerSettings.value.offlineMode) return
+        viewModelScope.launch {
+            _spotifyUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            spotifyRepository.fetchLikedTracks()
+                .onSuccess { tracks ->
+                    _spotifyUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            tracks = tracks,
+                            tracksHeading = "Spotify Liked Songs (${tracks.size})"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _spotifyUiState.update {
+                        it.copy(isLoading = false, errorMessage = err.localizedMessage ?: "Failed to load Liked Songs.")
+                    }
+                }
+        }
+    }
+
+    fun searchSpotifyTracks(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isBlank() || playerSettings.value.offlineMode) return
+        viewModelScope.launch {
+            _spotifyUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            spotifyRepository.searchTracks(trimmed)
+                .onSuccess { tracks ->
+                    _spotifyUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            tracks = tracks,
+                            tracksHeading = "Spotify Results for \"$trimmed\""
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _spotifyUiState.update {
+                        it.copy(isLoading = false, errorMessage = err.localizedMessage ?: "Spotify search failed.")
+                    }
+                }
+        }
+    }
+
+    fun saveSpotifyTrack(track: SpotifyTrackItem, preferredCategory: String? = null) {
+        viewModelScope.launch {
+            val aiCategory = if (preferredCategory == null && !playerSettings.value.offlineMode) {
+                aiRepository.autoCategorizeTrack(track.title, track.artist, track.albumName).getOrNull()?.first
+            } else preferredCategory
+            val category = aiCategory ?: preferredCategory ?: "Electronic"
+            val trackId = "sp_${track.id}"
+            val streamOrLink = track.preferredPlayableOrExternalUrl()
+
+            localTrackDao.upsertTrack(
+                LocalTrackEntity(
+                    trackId = trackId,
+                    userId = currentUserId,
+                    title = track.title,
+                    artist = track.artist,
+                    category = category,
+                    sourceType = TrackSourceType.SPOTIFY.name,
+                    sourceUrl = streamOrLink,
+                    artworkUrl = track.artworkUrl,
+                    localFilePath = null,
+                    fileSizeBytes = 0L,
+                    durationMs = track.durationMs,
+                    downloadStatus = DownloadStatus.CLOUD_ONLY.name
+                )
+            )
+            syncRepository.upsertTrack(
+                userId = currentUserId,
+                trackId = trackId,
+                track = SyncedTrack(
+                    userId = currentUserId,
+                    title = track.title,
+                    artist = track.artist,
+                    category = category,
+                    sourceType = TrackSourceType.SPOTIFY.name,
+                    sourceUrl = streamOrLink,
+                    artworkUrl = track.artworkUrl,
+                    durationMs = track.durationMs
+                )
+            )
+            _actionBanner.value = "Saved \"${track.title}\" from Spotify ($category)"
+        }
+    }
+
+    fun importSpotifyPlaylist(playlist: SpotifyPlaylistSummary) {
+        if (playerSettings.value.offlineMode) {
+            _actionBanner.value = "Disable Offline Mode to sync a Spotify playlist."
+            return
+        }
+        viewModelScope.launch {
+            _spotifyUiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val tracksResult = spotifyRepository.fetchPlaylistTracks(playlist.id)
+            tracksResult.fold(
+                onSuccess = { spTracks ->
+                    if (spTracks.isEmpty()) {
+                        _spotifyUiState.update { it.copy(isLoading = false) }
+                        _actionBanner.value = "No importable tracks found in \"${playlist.name}\"."
+                        return@fold
+                    }
+                    val first = spTracks.first()
+                    val catTag = aiRepository.autoCategorizeTrack(
+                        rawTitle = playlist.name,
+                        rawArtist = first.artist,
+                        sourceHint = playlist.description
+                    ).getOrNull()?.first ?: "Spotify"
+
+                    val savedIds = mutableListOf<String>()
+                    spTracks.take(40).forEach { sp ->
+                        val tid = "sp_${sp.id}"
+                        val url = sp.preferredPlayableOrExternalUrl()
+                        localTrackDao.upsertTrack(
+                            LocalTrackEntity(
+                                trackId = tid,
+                                userId = currentUserId,
+                                title = sp.title,
+                                artist = sp.artist,
+                                category = catTag,
+                                sourceType = TrackSourceType.SPOTIFY.name,
+                                sourceUrl = url,
+                                artworkUrl = sp.artworkUrl,
+                                localFilePath = null,
+                                fileSizeBytes = 0L,
+                                durationMs = sp.durationMs,
+                                downloadStatus = DownloadStatus.CLOUD_ONLY.name
+                            )
+                        )
+                        syncRepository.upsertTrack(
+                            userId = currentUserId,
+                            trackId = tid,
+                            track = SyncedTrack(
+                                userId = currentUserId,
+                                title = sp.title,
+                                artist = sp.artist,
+                                category = catTag,
+                                sourceType = TrackSourceType.SPOTIFY.name,
+                                sourceUrl = url,
+                                artworkUrl = sp.artworkUrl,
+                                durationMs = sp.durationMs
+                            )
+                        )
+                        savedIds.add(tid)
+                    }
+
+                    syncRepository.createPlaylist(
+                        userId = currentUserId,
+                        playlistId = "sppl_${playlist.id}",
+                        name = playlist.name,
+                        categoryTag = catTag,
+                        description = playlist.description ?: "Imported from Spotify (${playlist.ownerName})",
+                        trackIds = savedIds,
+                        autoGenerated = false
+                    )
+
+                    _spotifyUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            tracks = spTracks,
+                            tracksHeading = "Synced \"${playlist.name}\" (${spTracks.size})"
+                        )
+                    }
+                    _actionBanner.value = "Synced Spotify playlist \"${playlist.name}\" ($catTag)"
+                },
+                onFailure = { err ->
+                    _spotifyUiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = err.localizedMessage ?: "Failed to import Spotify playlist."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun playSpotifyTrackItem(track: SpotifyTrackItem) {
+        val preview = track.previewUrl
+        if (!preview.isNullOrBlank()) {
+            playbackController.playQueue(
+                tracks = listOf(
+                    PlayableTrack(
+                        trackId = "sp_${track.id}",
+                        title = track.title,
+                        artist = track.artist,
+                        category = "Spotify",
+                        sourceUrl = preview,
+                        artworkUrl = track.artworkUrl,
+                        localFilePath = null,
+                        durationMs = track.durationMs
+                    )
+                ),
+                startIndex = 0,
+                offlineModeOnly = false
+            )
+        } else if (!track.externalUrl.isNullOrBlank()) {
+            _externalLaunchUri.value = track.externalUrl
+        } else {
+            _actionBanner.value = "No preview or external link available for \"${track.title}\"."
+        }
+    }
+
     fun playTrackFromList(track: UnifiedTrack, list: List<UnifiedTrack>) {
+        if (track.localFilePath == null && isExternalSpotifyLink(track.sourceUrl)) {
+            if (playerSettings.value.offlineMode) {
+                _actionBanner.value = "Offline Mode is active — this Spotify track requires an online connection."
+            } else {
+                _externalLaunchUri.value = track.sourceUrl
+            }
+            return
+        }
         val index = list.indexOfFirst { it.trackId == track.trackId }.coerceAtLeast(0)
         playbackController.playQueue(
             tracks = list.map { it.toPlayableTrack() },
@@ -592,8 +909,20 @@ class PulseDeckViewModel(
             _actionBanner.value = "This playlist has no playable tracks yet."
             return
         }
+        val playable = ordered.filter {
+            it.localFilePath != null || (!it.sourceUrl.isNullOrBlank() && !isExternalSpotifyLink(it.sourceUrl))
+        }
+        if (playable.isEmpty()) {
+            val firstExternal = ordered.firstOrNull { isExternalSpotifyLink(it.sourceUrl) }?.sourceUrl
+            if (firstExternal != null && !playerSettings.value.offlineMode) {
+                _externalLaunchUri.value = firstExternal
+            } else {
+                _actionBanner.value = "No directly playable audio files or previews in this playlist."
+            }
+            return
+        }
         playbackController.playQueue(
-            tracks = ordered.map { it.toPlayableTrack() },
+            tracks = playable.map { it.toPlayableTrack() },
             startIndex = 0,
             offlineModeOnly = playerSettings.value.offlineMode
         )

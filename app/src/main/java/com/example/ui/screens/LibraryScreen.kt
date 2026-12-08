@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -53,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.AiDiscoveryRepository
 import com.example.data.remote.SyncedPlaylist
+import com.example.data.remote.TrackSourceType
+import com.example.player.isExternalSpotifyLink
 import com.example.ui.components.TrackArtwork
 import com.example.ui.components.formatDuration
 import com.example.viewmodel.UnifiedTrack
@@ -344,9 +347,25 @@ private fun TrackRowCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    if (track.sourceType == TrackSourceType.SPOTIFY) {
+                        Text(
+                            text = "SPOTIFY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    val externalSpotify = track.localFilePath == null && isExternalSpotifyLink(track.sourceUrl)
                     Icon(
-                        imageVector = if (track.isOfflineReady) Icons.Rounded.OfflinePin else Icons.Rounded.CloudQueue,
-                        contentDescription = if (track.isOfflineReady) "Offline ready" else "Synced metadata",
+                        imageVector = when {
+                            track.isOfflineReady -> Icons.Rounded.OfflinePin
+                            externalSpotify -> Icons.Rounded.OpenInNew
+                            else -> Icons.Rounded.CloudQueue
+                        },
+                        contentDescription = when {
+                            track.isOfflineReady -> "Offline ready"
+                            externalSpotify -> "Open in Spotify"
+                            else -> "Synced metadata"
+                        },
                         tint = if (track.isOfflineReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )

@@ -24,7 +24,7 @@
         "title": { "type": "string" },
         "artist": { "type": "string" },
         "category": { "type": "string" },
-        "sourceType": { "type": "string", "enum": ["TIKTOK", "LOCAL", "DISCOVERY"] },
+        "sourceType": { "type": "string", "enum": ["TIKTOK", "LOCAL", "DISCOVERY", "SPOTIFY"] },
         "sourceUrl": { "type": "string" },
         "artworkUrl": { "type": "string" },
         "durationMs": { "type": "integer" },

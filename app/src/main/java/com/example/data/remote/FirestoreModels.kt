@@ -9,7 +9,8 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 enum class TrackSourceType {
     TIKTOK,
     LOCAL,
-    DISCOVERY;
+    DISCOVERY,
+    SPOTIFY;
 
     companion object {
         fun fromRaw(raw: String?): TrackSourceType =

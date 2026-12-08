@@ -41,7 +41,7 @@ service cloud.firestore {
              data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
              data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120 &&
              data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
-             data.sourceType in ['TIKTOK', 'LOCAL', 'DISCOVERY'] &&
+             data.sourceType in ['TIKTOK', 'LOCAL', 'DISCOVERY', 'SPOTIFY'] &&
              (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 800)) &&
              (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 800)) &&
              data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000 &&
