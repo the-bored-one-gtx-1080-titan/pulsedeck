@@ -1,0 +1,6 @@
+{
+  "name": "PulseDeck",
+  "description": "Open-source TikTok audio & offline music player with Google Sign-In Firestore sync, Search Grounding, Dynamic Material You theming, KMP Web/Desktop scaffolding, and GitHub Actions CI/CD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

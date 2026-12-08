@@ -1,11 +1,19 @@
-<div align="center">
+# PulseDeck
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Open-source TikTok audio & local music player with full offline mode, categorized playlists, Dynamic Material You artwork theming, Google Sign-In + Firebase Firestore cross-device sync, and multi-platform Web/Desktop targets.
 
-  <h1>Built with AI Studio</h2>
+## Platforms & Build Targets
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- **Android (Primary)**: Native Jetpack Compose + Media3 ExoPlayer + Room offline cache + Firebase (Auth, Firestore, AI Logic, App Check).
+  - Build: `./gradlew :app:assembleDebug`
+  - Test: `./gradlew :app:testDebugUnitTest`
+- **Desktop (Linux & Windows)** (`multiplatform/desktopApp`): Compose Multiplatform Desktop packaging `.deb` / `.AppImage` (Linux) and `.msi` / `.exe` (Windows).
+- **Web PWA** (`multiplatform/webApp`): Compose Multiplatform WasmJS Progressive Web App with offline Service Worker support.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## GitHub Actions CI/CD
 
-</div>
+Workflows in `.github/workflows/`:
+- `android-ci.yml`: Runs Android unit/Robolectric tests, builds Debug APK, and runs Firestore Security Rules emulator tests (`firestore.test.js`).
+- `desktop-linux-windows.yml`: Runs JVM tests and builds native Linux (`.deb`) and Windows (`.msi`) installers.
+- `web-pwa.yml`: Compiles the WasmJS Web PWA distribution and deploys to GitHub Pages.
+- `release-all.yml`: Triggered on `v*` tags to build and publish Android, Linux, Windows, and Web release artifacts to GitHub Releases.
