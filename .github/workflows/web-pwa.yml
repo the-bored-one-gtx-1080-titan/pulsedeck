@@ -32,7 +32,7 @@ jobs:
 
       - name: Build Compose WasmJS Web Bundle
         working-directory: multiplatform
-        run: gradle :webApp:wasmJsBrowserDistribution
+        run: gradle :webApp:wasmJsBrowserDistribution --no-daemon
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3

@@ -69,7 +69,7 @@ class SpotifyAuthManager(
     private val keyPendingState = stringPreferencesKey("sp_pending_state")
 
     val clientId: String
-        get() = BuildConfig.SPOTIFY_CLIENT_ID.trim()
+        get() = BuildConfig.SPOTIFY_CLIENT_ID.trim().trim('"').trim('\'')
 
     val isConfigured: Boolean
         get() = clientId.isNotBlank() && clientId != PLACEHOLDER_CLIENT_ID

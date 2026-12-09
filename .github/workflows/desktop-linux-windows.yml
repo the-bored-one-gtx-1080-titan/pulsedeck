@@ -43,11 +43,11 @@ jobs:
 
       - name: Run Shared JVM Tests
         working-directory: multiplatform
-        run: gradle :shared:jvmTest
+        run: gradle :shared:jvmTest --no-daemon
 
       - name: Package Desktop Installer (${{ matrix.platform }})
         working-directory: multiplatform
-        run: gradle :desktopApp:${{ matrix.package_task }}
+        run: gradle :desktopApp:${{ matrix.package_task }} --no-daemon
 
       - name: Upload Desktop Installer
         uses: actions/upload-artifact@v4

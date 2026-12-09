@@ -19,14 +19,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -358,7 +358,7 @@ private fun TrackRowCard(
                     Icon(
                         imageVector = when {
                             track.isOfflineReady -> Icons.Rounded.OfflinePin
-                            externalSpotify -> Icons.Rounded.OpenInNew
+                            externalSpotify -> Icons.AutoMirrored.Rounded.OpenInNew
                             else -> Icons.Rounded.CloudQueue
                         },
                         contentDescription = when {
@@ -384,7 +384,7 @@ private fun TrackRowCard(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Add to playlist") },
-                        leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                         onClick = {
                             menuExpanded = false
                             onOpenPlaylistPicker()

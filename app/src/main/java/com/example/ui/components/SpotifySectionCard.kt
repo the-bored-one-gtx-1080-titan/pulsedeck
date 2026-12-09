@@ -15,12 +15,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -340,7 +340,7 @@ fun SpotifySectionCard(
                                         modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (track.previewUrl != null) Icons.Rounded.PlayArrow else Icons.Rounded.OpenInNew,
+                                            imageVector = if (track.previewUrl != null) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.OpenInNew,
                                             contentDescription = if (track.previewUrl != null) "Play preview" else "Open in Spotify"
                                         )
                                     }

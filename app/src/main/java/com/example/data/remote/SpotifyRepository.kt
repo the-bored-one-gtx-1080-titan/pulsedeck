@@ -51,7 +51,9 @@ class SpotifyRepository(
 
     suspend fun fetchPlaylistTracks(playlistId: String, limit: Int = 40): Result<List<SpotifyTrackItem>> =
         executeAuthorizedGet(
-            "https://api.spotify.com/v1/playlists/$playlistId/tracks".toHttpUrl().newBuilder()
+            "https://api.spotify.com/v1/playlists".toHttpUrl().newBuilder()
+                .addPathSegment(playlistId)
+                .addPathSegment("tracks")
                 .addQueryParameter("limit", limit.coerceIn(1, 50).toString())
                 .build()
                 .toString()
@@ -123,10 +125,13 @@ class SpotifyRepository(
                     if (!response.isSuccessful) {
                         val msg = runCatching {
                             JSONObject(body).optJSONObject("error")?.optString("message")
-                        }.getOrNull()
-                        throw IllegalStateException(
-                            msg?.takeIf { it.isNotBlank() } ?: "Spotify request failed (${response.code})."
-                        )
+                        }.getOrNull()?.takeIf { it.isNotBlank() }
+                        val finalMsg = when (response.code) {
+                            403 -> msg ?: "Spotify Beta access: your Spotify email must be added to the app's Users list in the Spotify Developer Dashboard while in Development Mode."
+                            429 -> "Spotify rate limit reached — please wait a moment and try again."
+                            else -> msg ?: "Spotify request failed (${response.code})."
+                        }
+                        throw IllegalStateException(finalMsg)
                     }
                     parser(JSONObject(body))
                 }

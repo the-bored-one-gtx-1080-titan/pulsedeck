@@ -68,7 +68,7 @@ jobs:
           gradle-version: '8.13'
       - name: Package Release Desktop Binary
         working-directory: multiplatform
-        run: gradle :desktopApp:${{ matrix.task }}
+        run: gradle :desktopApp:${{ matrix.task }} --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
@@ -88,7 +88,7 @@ jobs:
       - name: Build & Zip Web Distribution
         working-directory: multiplatform
         run: |
-          gradle :webApp:wasmJsBrowserDistribution
+          gradle :webApp:wasmJsBrowserDistribution --no-daemon
           cd webApp/build/dist/wasmJs/productionExecutable
           zip -r ../../../pulsedeck-web-pwa.zip .
       - uses: actions/upload-artifact@v4

@@ -74,6 +74,7 @@ class PlaybackController(private val appContext: Context) {
     private var controller: MediaController? = null
     private var progressJob: Job? = null
     private var paletteJob: Job? = null
+    private var pendingQueueRequest: Triple<List<PlayableTrack>, Int, Boolean>? = null
 
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
@@ -140,6 +141,10 @@ class PlaybackController(private val appContext: Context) {
                     )
                 }
                 if (ctrl.isPlaying) startProgressLoop()
+                pendingQueueRequest?.let { (pendingTracks, pendingIndex, pendingOffline) ->
+                    pendingQueueRequest = null
+                    playQueue(pendingTracks, pendingIndex, pendingOffline)
+                }
             } catch (e: Exception) {
                 Log.e("PlaybackController", "Failed to attach MediaController", e)
             }
@@ -175,13 +180,14 @@ class PlaybackController(private val appContext: Context) {
 
         val ctrl = controller
         if (ctrl == null) {
+            pendingQueueRequest = Triple(playable, resolvedStart, offlineModeOnly)
             connect()
             _state.update {
                 it.copy(
                     queue = playable,
                     currentIndex = resolvedStart,
                     currentTrack = playable[resolvedStart],
-                    playerError = "Audio service connecting — tap play again in a moment."
+                    playerError = null
                 )
             }
             extractArtworkColors(playable[resolvedStart].artworkUrl)
@@ -343,6 +349,7 @@ class PlaybackController(private val appContext: Context) {
     }
 
     fun release() {
+        pendingQueueRequest = null
         stopProgressLoop()
         paletteJob?.cancel()
         controller?.removeListener(playerListener)

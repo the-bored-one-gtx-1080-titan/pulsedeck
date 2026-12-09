@@ -187,7 +187,8 @@ class PulseDeckViewModel(
 
         for (cloud in cloudTracks) {
             val local = localById[cloud.id]
-            val fileExists = !local?.localFilePath.isNullOrBlank() && File(local!!.localFilePath!!).exists()
+            val localPath = local?.localFilePath
+            val fileExists = !localPath.isNullOrBlank() && File(localPath).exists()
             merged[cloud.id] = UnifiedTrack(
                 trackId = cloud.id,
                 title = cloud.title,
@@ -196,8 +197,8 @@ class PulseDeckViewModel(
                 sourceType = TrackSourceType.fromRaw(cloud.sourceType),
                 sourceUrl = cloud.sourceUrl,
                 artworkUrl = cloud.artworkUrl,
-                localFilePath = if (fileExists) local?.localFilePath else null,
-                fileSizeBytes = if (fileExists) (local?.fileSizeBytes ?: 0L) else 0L,
+                localFilePath = if (fileExists) localPath else null,
+                fileSizeBytes = if (fileExists) local.fileSizeBytes else 0L,
                 durationMs = if (cloud.durationMs > 0L) cloud.durationMs else (local?.durationMs ?: 0L),
                 downloadStatus = if (fileExists) DownloadStatus.READY else DownloadStatus.CLOUD_ONLY,
                 isOfflineReady = fileExists
@@ -732,7 +733,7 @@ class PulseDeckViewModel(
                 aiRepository.autoCategorizeTrack(track.title, track.artist, track.albumName).getOrNull()?.first
             } else preferredCategory
             val category = aiCategory ?: preferredCategory ?: "Electronic"
-            val trackId = "sp_${track.id}"
+            val trackId = sanitizeFirestoreId("sp_${track.id}")
             val streamOrLink = track.preferredPlayableOrExternalUrl()
 
             localTrackDao.upsertTrack(
@@ -793,7 +794,7 @@ class PulseDeckViewModel(
 
                     val savedIds = mutableListOf<String>()
                     spTracks.take(40).forEach { sp ->
-                        val tid = "sp_${sp.id}"
+                        val tid = sanitizeFirestoreId("sp_${sp.id}")
                         val url = sp.preferredPlayableOrExternalUrl()
                         localTrackDao.upsertTrack(
                             LocalTrackEntity(
@@ -830,7 +831,7 @@ class PulseDeckViewModel(
 
                     syncRepository.createPlaylist(
                         userId = currentUserId,
-                        playlistId = "sppl_${playlist.id}",
+                        playlistId = sanitizeFirestoreId("sppl_${playlist.id}"),
                         name = playlist.name,
                         categoryTag = catTag,
                         description = playlist.description ?: "Imported from Spotify (${playlist.ownerName})",
@@ -948,6 +949,9 @@ class PulseDeckViewModel(
         super.onCleared()
         playbackController.release()
     }
+
+    private fun sanitizeFirestoreId(raw: String): String =
+        raw.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120).ifBlank { "item_${UUID.randomUUID()}" }
 
     companion object {
         private const val TAG = "PulseDeckVM"

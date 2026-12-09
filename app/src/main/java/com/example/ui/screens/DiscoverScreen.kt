@@ -23,11 +23,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AssistChip
@@ -385,7 +385,7 @@ fun DiscoverScreen(
                                                     },
                                                     leadingIcon = {
                                                         Icon(
-                                                            Icons.Rounded.OpenInNew,
+                                                            Icons.AutoMirrored.Rounded.OpenInNew,
                                                             contentDescription = null,
                                                             modifier = Modifier.size(14.dp)
                                                         )

@@ -39,6 +39,7 @@ import com.example.ui.screens.PulseDeckApp
 import com.example.ui.theme.PulseDeckTheme
 import com.example.viewmodel.PulseDeckViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -111,6 +112,19 @@ private fun RootEntry(
     onClearSharedUrl: () -> Unit,
     onClearSpotifyCallback: () -> Unit
 ) {
+    val context = LocalContext.current
+    val isFirebaseReady = remember(context) {
+        FirebaseApp.getApps(context).isNotEmpty() ||
+            runCatching { FirebaseApp.initializeApp(context) != null }.getOrDefault(false)
+    }
+
+    if (!isFirebaseReady) {
+        PulseDeckTheme {
+            AuthScreen(onAuthSuccess = {})
+        }
+        return
+    }
+
     val auth = Firebase.auth
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val user = currentUser
